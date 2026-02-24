@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html>
+<head>
+	
+	<title>UTM View</title>
+
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	
+    <link rel="stylesheet" href="leaflet/leaflet.css" crossorigin=""/>
+    <script src="leaflet/leaflet.js" crossorigin=""></script>
+
+</head>
+<body>
+
+	<div id="mapid" style="width: 100%; height: 520px;"></div>
+
+	<div>
+		<input type="checkbox" id="chkBox01" name="disp01" value="on">
+		Select data file: <input type="file" id="fileInput01">
+		<pre id="fileDisp01"><pre>
+	</div>
+	<div>
+		<input type="checkbox" id="chkBox02" name="disp02" value="on">
+		Select data file: <input type="file" id="fileInput02">
+		<pre id="fileDisp02"><pre>
+	</div>
+		<div>
+		<input type="checkbox" id="chkBox03" name="disp03" value="on">
+		Select data file: <input type="file" id="fileInput03">
+		<pre id="fileDisp03"><pre>
+	</div>
+	
+
+<script>
+
+	var satLayer = L.tileLayer('https://api.tiles.mapbox.com/v4/{id}/{z}/{x}/{y}.png?<REDACTED>', {
+		maxZoom: 22,
+		attribution: 'Map data &copy; <a href="http://openstreetmap.org">OpenStreetMap contributors</a>, ' +
+			'<a href="http://creativecommons.org/licenses/by-sa/2.0/">CC BY-SA</a>, ' +
+			'Imagery © <a href="http://mapbox.com">Mapbox</a>',
+		id: 'mapbox.satellite'});
+	
+	var outLayer = L.tileLayer('https://{s}.tile.thunderforest.com/outdoors/{z}/{x}/{y}.png?<REDACTED>', {
+		maxZoom: 22,
+		attribution: 'Maps &copy; <a href="https://thunderforest.com/">ThunderForest</a>, ' +
+			'Data &copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'});
+	
+	var lndLayer = L.tileLayer('https://{s}.tile.thunderforest.com/landscape/{z}/{x}/{y}.png?<REDACTED>', {
+		maxZoom: 22,
+		attribution: 'Maps &copy; <a href="https://thunderforest.com/">ThunderForest</a>, ' +
+			'Data &copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'});
+	
+	var mymap = L.map('mapid', {
+			center: [33.320453, -111.815720],
+			zoom:	20,
+			layers: [lndLayer, outLayer, satLayer]
+	});
+	
+	var baseMaps = {
+			"TF-Landscape": lndLayer,
+			"TF-Outdoor": outLayer,
+			"Satellite": satLayer,
+	};
+	L.control.layers(baseMaps).addTo(mymap);
+	
+	var UASIcon = L.Icon.extend({
+		options: {
+			iconSize:     [15, 15],
+			iconAnchor:   [7, 7],
+			popupAnchor:  [0, -7],
+			//shadowSize:   [24, 24],
+			//shadowAnchor: [ 8,  8],
+			//shadowUrl: 'images/icon_shadow3.png',
+		}
+	});
+	
+	var blueIcon 	= new UASIcon({iconUrl: 'images/icon_blue3.png'}),
+		brownIcon 	= new UASIcon({iconUrl: 'images/icon_brown3.png'}),
+		greenIcon 	= new UASIcon({iconUrl: 'images/icon_green3.png'}),
+		orangeIcon 	= new UASIcon({iconUrl: 'images/icon_orange3.png'}),
+		redIcon 	= new UASIcon({iconUrl: 'images/icon_red3.png'}),
+		whiteIcon 	= new UASIcon({iconUrl: 'images/icon_white3.png'}),
+		yellowIcon 	= new UASIcon({iconUrl: 'images/icon_yellow3.png'});
+		
+//	var orbMark01  = L.marker([0,0],{icon: redIcon}).addTo(mymap).bindPopup();
+	var orbPopup   = L.popup();
+	var markArr01  = [];
+	var markArr02  = [];
+	var markArr03  = [];
+	var maxMarkers = 50;
+	var sleepDt    = 100; 	// milliseconds
+	
+	window.onload = function() {
+		// Make sure all of the checkboxes are NOT checked
+		document.getElementById("chkBox01").checked = false;
+		document.getElementById("chkBox02").checked = false;
+		document.getElementById("chkBox03").checked = false;
+	
+		// DISPLAY FILE 01
+		var fileInput01 = document.getElementById('fileInput01');
+		var fileDisp01  = document.getElementById('fileDisp01');
+		var ii01=0
+		
+		fileInput01.addEventListener('change', async function(e) {
+			document.getElementById("chkBox01").checked = true;
+			
+			ii01=0;
+			while (document.getElementById("chkBox01").checked) {
+				var file = fileInput01.files[0];
+				var bText = file.name;
+				var textType = /text.*/;
+
+				if (file.type.match(textType)) {
+					var reader = new FileReader();
+					reader.onload = function(e) {
+						var pData = reader.result;
+						fileDisp01.innerText = pData;
+//						orbPopup.openOn(mymap).setContent(bText.concat(",",pData));
+						markArr01.unshift(L.marker([parseFloat(pData.split(",")[1]), parseFloat(pData.split(",")[2])], 
+												{icon: redIcon}).addTo(mymap).bindPopup(bText.concat(",",pData)));
+//						orbMakr01 = L.marker([parseFloat(pData.split(",")[1]), parseFloat(pData.split(",")[2])], 
+//												{icon: redIcon}).addTo(mymap).bindPopup(bText.concat(",",pData)));
+						if (markArr01.length>1) {
+							markArr01[1].setOpacity(0.25);
+						}
+//						var jj;
+//						for (jj=0; jj<markArr01.length; jj++) {
+//							markArr01[jj].setOpacity(1-jj/maxMarkers);
+//						}
+						if (markArr01.length>maxMarkers) {
+							markArr01[markArr01.length-1].removeFrom(mymap);
+							markArr01.pop();
+						}
+					}
+					reader.readAsText(file);
+					await sleep(sleepDt);
+					
+				} else {
+					fileDisp01.innerText = "File not supported!";
+				}
+				ii01++;
+			}
+			fileDisp01.innerText = "";
+		});
+		
+		// DISPLAY FILE 02
+		var fileInput02 = document.getElementById('fileInput02');
+		var fileDisp02  = document.getElementById('fileDisp02');
+		var ii02=0;
+		
+		fileInput02.addEventListener('change', async function(e) {
+			document.getElementById("chkBox02").checked = true;
+			
+			ii02=0;
+			while (document.getElementById("chkBox02").checked) {
+				var file = fileInput02.files[0];
+				var bText = file.name;
+				var textType = /text.*/;
+
+				if (file.type.match(textType)) {
+					var reader = new FileReader();
+					reader.onload = function(e) {
+						var pData = reader.result;
+						fileDisp02.innerText = pData;
+						markArr02.unshift(L.marker([parseFloat(pData.split(",")[1]), parseFloat(pData.split(",")[2])], 
+												{icon: yellowIcon}).addTo(mymap).bindPopup(bText.concat(",",pData)));
+						if (markArr02.length>1) {
+							markArr02[1].setOpacity(0.15);
+						}
+//						var jj;
+//						for (jj=0; jj<markArr02.length; jj++) {
+//							markArr02[jj].setOpacity(1-jj/maxMarkers);
+//						}
+						if (markArr02.length>maxMarkers) {
+							markArr02[markArr02.length-1].removeFrom(mymap);
+							markArr02.pop();
+						}
+					}
+					reader.readAsText(file);
+					await sleep(sleepDt);
+					
+				} else {
+					fileDisp02.innerText = "File not supported!";
+				}
+				ii02++;
+			}
+			fileDisp02.innerText = "";
+		});
+		
+		// DISPLAY FILE 03
+		var fileInput03 = document.getElementById('fileInput03');
+		var fileDisp03  = document.getElementById('fileDisp03');
+		var ii03=0
+		
+		fileInput03.addEventListener('change', async function(e) {
+			document.getElementById("chkBox03").checked = true;
+			
+			ii03=0;
+			while (document.getElementById("chkBox03").checked) {
+				var file = fileInput03.files[0];
+				var bText = file.name;
+				var textType = /text.*/;
+
+				if (file.type.match(textType)) {
+					var reader = new FileReader();
+					reader.onload = function(e) {
+						var pData = reader.result;
+						fileDisp03.innerText = pData;
+						markArr03.unshift(L.marker([parseFloat(pData.split(",")[1]), parseFloat(pData.split(",")[2])], 
+												{icon: greenIcon}).addTo(mymap).bindPopup(bText.concat(",",pData)));
+						if (markArr03.length>1) {
+							markArr03[1].setOpacity(0.25);
+						}
+//						var jj;
+//						for (jj=0; jj<markArr03.length; jj++) {
+//							markArr03[jj].setOpacity(1-jj/maxMarkers);
+//						}
+						if (markArr03.length>maxMarkers) {
+							markArr03[markArr03.length-1].removeFrom(mymap);
+							markArr03.pop();
+						}
+					}
+					reader.readAsText(file);
+					await sleep(sleepDt);
+					
+				} else {
+					fileDisp03.innerText = "File not supported!";
+				}
+				ii03++;
+			}
+			fileDisp03.innerText = "";
+		});
+	}
+	
+	function sleep(ms) {
+		return new Promise(resolve => setTimeout(resolve, ms));
+	}
+	
+	// Leaflet example stuff...
+//	L.circle([33.32, -111.81], 500, {
+//		color: 'red',
+//		fillColor: '#f03',
+//		fillOpacity: 0.5
+//	}).addTo(mymap).bindPopup("I am a circle.");
+
+//	L.polygon([
+//		[51.509, -0.08],
+//		[51.503, -0.06],
+//		[51.51, -0.047]
+//	]).addTo(mymap).bindPopup("I am a polygon.");
+
+//	var popup = L.popup();
+//	function onMapClick(e) {
+//		popup
+//			.setLatLng(e.latlng)
+//			.setContent('You clicked the map at ' + e.latlng.toString())
+//			.openOn(mymap);
+//	}
+//	mymap.on('click', onMapClick);
+
+</script>
+
+</body>
+</html>
